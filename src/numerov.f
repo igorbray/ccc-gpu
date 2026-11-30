@@ -806,10 +806,10 @@ c$$$         print*,'exp(2 pi eta):',tmp
             C(0) = sqrt(2d0*pi*eta/(exp(2d0*pi*eta)-1d0))
          endif 
       endif
-      do lp = 1, l
-         C(lp) = C(lp-1)*sqrt(lp*lp+eta*eta)/lp/(2*lp+1)
-      enddo 
       rho = sqrt(abs(ecmn))*x
+      do lp = 1, l
+         C(lp) = C(lp-1)*sqrt(lp*lp+eta*eta)/lp/(2*lp+1)*rho !added * rho for magnitude balance
+      enddo 
       s = ecmn/abs(ecmn)
       converged = .false.
       A(l+1,l) = 1d0
@@ -818,10 +818,14 @@ c$$$         print*,'exp(2 pi eta):',tmp
       sum = 0d0
       termp = 0.0
       termn = 0.0
-      rhop = rho**l
+      rhop = 1.0 !rho**l ! Have put rho**l into C(l) above
       do while (.not.converged.and.n.lt.nmax-2)
          rhop = rhop * rho
          term = A(n,l) * rhop * C(l)
+c$$$         if (term.eq.0.0) then
+c$$$            n = n + 1
+c$$$            cycle
+c$$$         endif 
          if (term.ge.0d0) then
             termp = termp + term
          else
@@ -830,17 +834,20 @@ c$$$         print*,'exp(2 pi eta):',tmp
          if (termp.gt.1d30.or.
      >      abs((termp+termn)/(termp-termn)).lt.delta) then
             coulrho = sum
-c$$$            print*,'No convergence;l,n,termp,termn',l,n,termp,termn
+            print*,'No convergence;l,n,termp,termn',l,n,termp,termn
             n = nmax-2
          endif 
          sum = sum + term
-         converged = abs(term/sum).lt.delta.and.abs(A(n,l)).gt.0d0
+         if (abs(sum).gt.0.0)
+     >      converged = abs(term/sum).lt.delta.and.abs(A(n,l)).gt.0d0
 c$$$         if (n.le.2.and.ecmn.lt.0.1)
 c$$$     >      print*,'l,n,rho,termp,termn,sum:',l,n,rho,termp,termn,sum,
 c$$$     >      sum/sqrt(sqrt(ecmn))
          n = n + 1
          A(n+1,l) = (2d0*eta*A(n,l)-s*A(n-1,l))/(n-l)/(n+1+l)
       enddo
+c$$$      print*,'rho,rhop,N,C(l),term,termp,termn:',rho,rhop,n,c(l),
+c$$$     >   term,termp,termn
       if (n.eq.nmax.or.termp.eq.-termn) then
          acc = 1e-30
       else
@@ -1340,7 +1347,7 @@ c$$$     >         real(h3)*aimag(phase)
          test = abs(phase-(f1*h3-f3*h1)/(reg(j1)*h3-reg(j3)*h1))
          if (test.gt.1e-2) then
             print '("Matching inaccurate (increase qcut?):",1p,e10.2,/,
-     >        "l, ecmn, j1, j2, j3:",i3,e10.3,3i4,/,
+     >        "l, ecmn, j1, j2, j3:",i3,e10.3,3i6,/,
      >        "phases: ",12e10.2,/,"reg(j1),reg(j3): ",2e10.2)',
      >         test, l, ecmn,j1,j2,j3,phase,
      >         (f1*h3-f3*h1)/(reg(j1)*h3-reg(j3)*h1),
